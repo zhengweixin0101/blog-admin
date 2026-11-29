@@ -28,16 +28,6 @@
             {{ path.label }}
           </button>
         </div>
-        <label for="viewModeSelect" class="ml-4 text-sm">显示模式:</label>
-        <select
-          id="viewModeSelect"
-          v-model="viewMode"
-          @change="switchView(viewMode)"
-          class="px-3 py-1 border rounded bg-white text-gray-800"
-        >
-          <option value="masonry">瀑布流</option>
-          <option value="list">列表</option>
-        </select>
         <div class="ml-auto flex gap-2 items-center">
           <div class="flex w-64">
             <input
@@ -78,40 +68,7 @@
             </p>
         </div>
 
-        <div v-else-if="viewMode === 'masonry'" ref="masonryContainer" class="w-full">
-          <div
-            v-for="file in files"
-            :key="file.key"
-            class="mb-4 relative group rounded-lg overflow-hidden shadow-2xl min-h-18"
-          >
-            <img
-              :src="`${customDomain}${file.key}`"
-              alt="image"
-              class="w-full block cursor-pointer"
-              @click="copyLink(`${customDomain}${file.key}`)"
-            />
-            <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-3 opacity-0 group-hover:opacity-100 transition-opacity">
-              <div class="text-white text-sm truncate">{{ file.key }}</div>
-              <div class="text-white/80 text-xs mt-1">{{ formatFileSize(file.size) }} · {{ formatExactTime(file.lastModified) }}</div>
-            </div>
-            <div class="absolute top-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-              <button
-                @click="previewImage(`${customDomain}${file.key}`)"
-                class="bg-blue-500 text-white px-2 py-1 border-none rounded cursor-pointer hover:bg-blue-600 transition-colors"
-              >
-                预览
-              </button>
-              <button
-                @click="handleDeleteFile(file)"
-                class="bg-red-500 text-white px-2 py-1 border-none rounded cursor-pointer hover:bg-red-600 transition-colors"
-              >
-                删除
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div v-else-if="viewMode === 'list'" class="flex flex-col gap-2">
+        <div v-else class="flex flex-col gap-2">
           <div
             v-for="file in files"
             :key="file.key"
@@ -152,7 +109,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useS3 } from '@/composables/useS3.js'
 import { alert, confirm } from '@/composables/useModal'
 import { showLoading, hideLoading } from '@/composables/useLoading.js'
@@ -169,10 +126,8 @@ const isLoadingConfig = ref(true)
 const dragOver = ref(false)
 const loading = ref(false)
 const files = ref([])
-const masonryContainer = ref(null)
 const uploadProgress = ref({})
 const deleteUrl = ref('');
-let macyInstance = null
 
 const paths = [
   { label: '文章图片', prefix: 'blog/posts/' },
@@ -181,26 +136,12 @@ const paths = [
 ]
 const currentPrefix = ref(paths[0].prefix)
 
-const viewMode = ref('list')
-onMounted(() => {
-  const savedMode = localStorage.getItem('viewMode')
-  if (savedMode) viewMode.value = savedMode
-})
-
 function switchPrefix(prefix) {
   currentPrefix.value = prefix
   files.value = []
   uploadProgress.value = {}
   listFiles()
   window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
-function switchView(mode) {
-  viewMode.value = mode
-  localStorage.setItem('viewMode', mode)
-  if (mode === 'masonry') {
-    nextTick(() => initMasonry())
-  }
 }
 
 const s3Config = ref({})
@@ -240,9 +181,6 @@ async function listFiles() {
   try {
     const result = await s3.listFiles({ prefix: currentPrefix.value, cfg: s3Config.value })
     files.value = result
-    await nextTick()
-    await waitForImagesToLoad()
-    await initMasonry()
   } catch (e) {
     await alert('无法获取文件列表')
   } finally {
@@ -316,7 +254,8 @@ async function handleDeleteFile(file) {
   const confirmed = await confirm('确定要删除以下图片吗？删除后无法恢复。', '删除确认', {
     imageUrl: buildPreviewUrl(file.key),
     imageCaption: file.key,
-    confirmText: '确认删除'
+    confirmText: '确认',
+    danger: true
   })
   if (!confirmed) return
 
@@ -464,7 +403,8 @@ async function handleDeleteByUrl(passedUrl) {
   const confirmed = await confirm('确定要删除以下图片吗？删除后无法恢复。', '删除确认', {
     imageUrl: buildPreviewUrl(key, target),
     imageCaption: key,
-    confirmText: '确认删除'
+    confirmText: '确认',
+    danger: true
   })
   if (!confirmed) return
 
@@ -514,27 +454,6 @@ async function copyLink(link) {
   }
 }
 
-async function initMasonry() {
-  if (viewMode.value !== 'masonry') return
-  if (!masonryContainer.value) return
-  const Macy = (await import('macy')).default
-  await nextTick()
-  if (macyInstance) {
-    try {
-      macyInstance.remove()
-    } catch {}
-    macyInstance = null
-  }
-  macyInstance = Macy({
-    container: masonryContainer.value,
-    trueOrder: false,
-    waitForImages: true,
-    margin: 14,
-    columns: 5,
-    breakAt: { 640: 1, 1024: 2, 1280: 3, 1920: 5 }
-  })
-}
-
 function previewImage(url) {
   Fancybox.show([{ src: url, type: "image" }]);
 }
@@ -568,23 +487,5 @@ function formatFileSize(bytes) {
   const sizes = ['B', 'KB', 'MB', 'GB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
-}
-
-function waitForImagesToLoad() {
-  return new Promise(resolve => {
-    const container = masonryContainer.value
-    if (!container) return resolve()
-    const images = container.querySelectorAll('img')
-    if (images.length === 0) return resolve()
-    let loaded = 0
-    images.forEach(img => {
-      if (img.complete) loaded++
-      else img.onload = img.onerror = () => {
-        loaded++
-        if (loaded === images.length) resolve()
-      }
-    })
-    if (loaded === images.length) resolve()
-  })
 }
 </script>

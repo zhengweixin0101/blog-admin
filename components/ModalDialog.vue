@@ -47,7 +47,8 @@
         </button>
         <button
           @click="handleConfirm"
-          class="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition border-none cursor-pointer"
+          class="flex-1 px-4 py-2 text-white rounded-lg transition border-none cursor-pointer"
+          :class="danger ? 'bg-red-500 hover:bg-red-600' : 'bg-blue-500 hover:bg-blue-600'"
         >
           {{ confirmText }}
         </button>
@@ -71,6 +72,7 @@ const message = ref('')
 const type = ref('alert') // 'alert', 'confirm', 'prompt'
 const confirmText = ref('确定')
 const cancelText = ref('取消')
+const danger = ref(false)
 const inputValue = ref('')
 const placeholder = ref('')
 const inputRef = ref(null)
@@ -103,6 +105,7 @@ function show(options = {}) {
   type.value = options.type || 'alert'
   confirmText.value = options.confirmText || '确定'
   cancelText.value = options.cancelText || '取消'
+  danger.value = options.danger || false
   inputValue.value = options.defaultValue || ''
   placeholder.value = options.placeholder || ''
   imageUrl.value = options.imageUrl || ''
