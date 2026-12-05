@@ -20,7 +20,7 @@ export function useSettings() {
 
     // 更新账号信息（用户名或密码）
     const updateAccount = async ({ username, password, currentPassword }) => {
-        const key = ensureKey()
+        ensureKey()
 
         try {
             const response = await withLoading(async () => {
@@ -39,7 +39,7 @@ export function useSettings() {
 
     // 获取所有 Token 列表
     const getTokensList = async () => {
-        const key = ensureKey()
+        ensureKey()
 
         try {
             const response = await api.get('/api/system/tokens')
@@ -55,7 +55,7 @@ export function useSettings() {
 
     // 创建新 Token
     const createToken = async ({ name, description, expiresIn, permissions }) => {
-        const key = ensureKey()
+        ensureKey()
 
         try {
             const response = await withLoading(async () => {
@@ -75,7 +75,7 @@ export function useSettings() {
 
     // 删除 Token
     const deleteToken = async (id) => {
-        const key = ensureKey()
+        ensureKey()
 
         try {
             const response = await withLoading(async () => {
@@ -90,13 +90,28 @@ export function useSettings() {
         }
     }
 
-    // 获取配置
+    // 序列化查询参数
+    const serializeParams = (params) => {
+        const searchParams = new URLSearchParams()
+        Object.entries(params).forEach(([paramKey, value]) => {
+            if (Array.isArray(value)) {
+                value.forEach(item => searchParams.append(paramKey, item))
+            } else if (value !== undefined && value !== null) {
+                searchParams.append(paramKey, value)
+            }
+        })
+        return searchParams.toString()
+    }
+
+    // 获取配置：传字符串获取单个，传数组批量获取
     const getConfig = async (key) => {
-        const authKey = ensureKey()
+        ensureKey()
+        const isBatch = Array.isArray(key)
 
         try {
             const response = await api.get('/api/system/config', {
-                params: { key }
+                params: isBatch ? { keys: key } : { key },
+                ...(isBatch ? { paramsSerializer: { serialize: serializeParams } } : {})
             })
             return { success: true, ...response.data }
         } catch (error) {
@@ -107,7 +122,7 @@ export function useSettings() {
 
     // 设置配置
     const setConfig = async ({ key, value, description }) => {
-        const authKey = ensureKey()
+        ensureKey()
 
         try {
             const response = await withLoading(async () => {

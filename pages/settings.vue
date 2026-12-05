@@ -716,8 +716,7 @@ const loadTabData = (tab) => {
     if (!tokensLoaded.value) loadTokens()
     if (!logsLoaded.value) loadLogsData()
   } else if (tab === 'config') {
-    loadS3Config()
-    loadAIConfig()
+    loadConfigs()
   } else if (tab === 'other') {
     loadAllowCorsStatus()
   }
@@ -965,24 +964,41 @@ const handleLogout = async () => {
   window.location.href = '/login'
 }
 
-// 加载 S3 配置
-const loadS3Config = async () => {
-  if (s3ConfigLoaded.value) return
-  showLoading('正在加载 S3 配置...')
+// 加载配置
+const loadConfigs = async () => {
+  if (s3ConfigLoaded.value && aiConfigLoaded.value) return
+  showLoading('正在加载配置...')
   try {
-    const result = await getConfig('s3_config')
-    if (result.success && result.data && result.data.value) {
-      const config = JSON.parse(result.data.value)
-      s3Config.value = {
-        bucket: config.bucket || '',
-        endpoint: config.endpoint || '',
-        region: config.region || '',
-        accessKeyId: config.accessKeyId || '',
-        secretAccessKey: config.secretAccessKey || '',
-        customDomain: config.customDomain || ''
+    const result = await getConfig(['s3_config', 'ai_config'])
+    if (result.success && result.data) {
+      const s3 = result.data.s3_config
+      if (s3 && s3.value) {
+        const config = JSON.parse(s3.value)
+        s3Config.value = {
+          bucket: config.bucket || '',
+          endpoint: config.endpoint || '',
+          region: config.region || '',
+          accessKeyId: config.accessKeyId || '',
+          secretAccessKey: config.secretAccessKey || '',
+          customDomain: config.customDomain || ''
+        }
       }
+      s3ConfigLoaded.value = true
+
+      const ai = result.data.ai_config
+      if (ai && ai.value) {
+        const config = JSON.parse(ai.value)
+        aiConfig.value = {
+          enabled: config.enabled ?? false,
+          endpoint: config.endpoint || '',
+          apiKey: config.apiKey || '',
+          model: config.model || ''
+        }
+        // 更新搜索框显示的模型名称
+        modelSearchText.value = config.model || ''
+      }
+      aiConfigLoaded.value = true
     }
-    s3ConfigLoaded.value = true
   } catch (error) {
   } finally {
     hideLoading()
@@ -1076,30 +1092,6 @@ const handleClearS3Config = async () => {
     toast('S3 配置已清除！')
   } else {
     await alert(result.error || '清除配置失败')
-  }
-}
-
-// 加载 AI 配置
-const loadAIConfig = async () => {
-  if (aiConfigLoaded.value) return
-  showLoading('正在加载 AI 配置...')
-  try {
-    const result = await getConfig('ai_config')
-    if (result.success && result.data && result.data.value) {
-      const config = JSON.parse(result.data.value)
-      aiConfig.value = {
-        enabled: config.enabled ?? false,
-        endpoint: config.endpoint || '',
-        apiKey: config.apiKey || '',
-        model: config.model || ''
-      }
-      // 更新搜索框显示的模型名称
-      modelSearchText.value = config.model || ''
-    }
-    aiConfigLoaded.value = true
-  } catch (error) {
-  } finally {
-    hideLoading()
   }
 }
 
